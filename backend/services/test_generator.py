@@ -10,6 +10,30 @@ from backend.services.java_runner import JavaRunner
 
 _CLASS_NAME_RE = re.compile(r"\b(?:public\s+)?class\s+([A-Za-z_][A-Za-z0-9_]*)\b")
 _METHOD_NAME_RE = re.compile(r"\bvoid\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(")
+_IMPORT_RE = re.compile(r"^\s*(import\s+(?:static\s+)?[A-Za-z0-9_.*]+;\s*)$", re.MULTILINE)
+
+
+def _collect_test_imports(original_code: str) -> list[str]:
+    """Preserve imports from original_code and ensure java.util.* and JUnit 5 imports exist."""
+    imports: list[str] = []
+    seen: set[str] = set()
+
+    for line in (
+        "import java.util.*;",
+        "import org.junit.jupiter.api.Test;",
+        "import static org.junit.jupiter.api.Assertions.*;",
+    ):
+        if line not in seen:
+            seen.add(line)
+            imports.append(line)
+
+    for match in _IMPORT_RE.finditer(original_code or ""):
+        stmt = " ".join(match.group(1).strip().split())
+        if stmt not in seen:
+            seen.add(stmt)
+            imports.append(stmt)
+
+    return imports
 
 
 def extract_primary_class_name(java_code: str, fallback: str = "TargetClass") -> str:
@@ -109,9 +133,9 @@ class TestGenerator:
             )
 
         body = "\n\n".join(methods)
+        import_block = "\n".join(_collect_test_imports(original_code))
         test_source = (
-            "import org.junit.jupiter.api.Test;\n"
-            "import static org.junit.jupiter.api.Assertions.*;\n\n"
+            f"{import_block}\n\n"
             f"public class {test_class_name} {{\n\n"
             f"{body}\n\n"
             "}\n"

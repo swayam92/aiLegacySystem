@@ -128,6 +128,34 @@ def test_test_generator_builds_and_compiles_junit5_class():
     assert result["compile_error"] == ""
 
 
+def test_test_generator_preserves_java_util_imports_for_collections():
+    source_with_map = (
+        "import java.util.*;\n"
+        "public class Cart {\n"
+        "    public int count(List<String> items) { return items == null ? 0 : items.size(); }\n"
+        "}\n"
+    )
+    generator = TestGenerator(java_runner=JavaRunner(timeout_seconds=10, use_docker=False))
+    result = generator.generate_and_validate(
+        original_code=source_with_map,
+        test_cases=[
+            {
+                "name": "testEmptyList",
+                "description": "Empty list returns zero",
+                "java_test_method": (
+                    "@Test\n"
+                    "void testEmptyList() {\n"
+                    "    Cart c = new Cart();\n"
+                    "    assertEquals(0, c.count(Collections.emptyList()));\n"
+                    "}"
+                ),
+            }
+        ],
+    )
+    assert "import java.util.*;" in result["test_code"]
+    assert result["compiles"] is True
+
+
 def test_untrusted_code_blocked_without_docker():
     runner = JavaRunner(timeout_seconds=10, use_docker=False)
     arbitrary_code = "public class Untrusted { public int ping() { return 42; } }"
