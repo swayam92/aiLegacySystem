@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LegacyLift AI — Java Modernization &amp; Verification Prototype</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <!-- Persistent Human-Review & Confidentiality Banner -->
+  <div class="safety-banner" role="alert">
+    <strong>Human Review &amp; Confidentiality Notice:</strong>
+    AI suggestions require human review. Do not submit confidential or client code to external AI services without authorization.
+  </div>
+
+  <header class="app-header">
+    <div class="header-main">
+      <h1>LegacyLift AI</h1>
+      <p class="subtitle">AI-assisted Java legacy code explanation, modernization, and behavior verification prototype</p>
+    </div>
+    <div class="status-pill-wrap">
+      <span id="status-indicator" class="status-pill status-ready">Ready</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Global Error Banner -->
+    <div id="error-banner" class="alert alert-error hidden" role="alert">
+      <div class="alert-header">
+        <strong>Error:</strong>
+        <button id="dismiss-error-btn" type="button" class="btn-link" aria-label="Dismiss error">Dismiss</button>
+      </div>
+      <p id="error-message"></p>
+      <ul id="error-details" class="error-details-list"></ul>
+    </div>
+
+    <!-- Loading Indicator -->
+    <div id="loading-banner" class="alert alert-loading hidden" aria-live="polite">
+      <span class="spinner" aria-hidden="true"></span>
+      <span id="loading-text">Processing request...</span>
+    </div>
+
+    <!-- Input Panel -->
+    <section class="card" aria-labelledby="input-heading">
+      <div class="card-header">
+        <h2 id="input-heading">1. Legacy Java Source Input</h2>
+        <span id="sample-trust-badge" class="badge badge-neutral">Custom Input</span>
+      </div>
+
+      <div class="input-controls">
+        <div class="control-group">
+          <label for="sample-select">Demo Sample</label>
+          <select id="sample-select">
+            <option value="">-- Select a trusted demo sample --</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label for="java-file-input">Upload <code>.java</code> File</label>
+          <input id="java-file-input" type="file" accept=".java" />
+        </div>
+      </div>
+
+      <div class="editor-meta">
+        <label for="source-code-input">Java Source Code</label>
+        <span id="char-counter" class="char-counter" data-max="{{ max_code_chars }}">0 / {{ max_code_chars }} chars</span>
+      </div>
+      <textarea
+        id="source-code-input"
+        class="code-textarea"
+        rows="12"
+        spellcheck="false"
+        placeholder="Paste Java source code here or select a demo sample above..."
+      ></textarea>
+
+      <div class="action-bar">
+        <button id="btn-analyze" type="button" class="btn btn-secondary">Analyze Only</button>
+        <button id="btn-modernize" type="button" class="btn btn-primary">Analyze &amp; Modernize</button>
+        <button id="btn-modernize-verify" type="button" class="btn btn-accent">Modernize &amp; Verify (Full Pipeline)</button>
+        <button id="btn-clear" type="button" class="btn btn-ghost">Clear</button>
+      </div>
+    </section>
+
+    <!-- Analysis Panel: Explanation + Potential Issues -->
+    <section class="grid-two">
+      <article class="card" aria-labelledby="explanation-heading">
+        <div class="card-header">
+          <h2 id="explanation-heading">2. Plain-Language Explanation</h2>
+          <span id="ai-timing-badge" class="badge badge-info hidden"></span>
+        </div>
+        <div id="explanation-content" class="prose-box empty-state">
+          Run analysis or modernization to view a plain-language explanation of the submitted Java code.
+        </div>
+      </article>
+
+      <article class="card" aria-labelledby="issues-heading">
+        <div class="card-header">
+          <h2 id="issues-heading">3. Potential Issues</h2>
+          <span class="badge badge-warning">Potential Only — Not Confirmed</span>
+        </div>
+        <div id="issues-content" class="empty-state">
+          AI-identified findings will appear here labeled as potential issues requiring developer review.
+        </div>
+      </article>
+    </section>
+
+    <!-- Side-by-Side Code Comparison & Changes -->
+    <section class="card" aria-labelledby="comparison-heading">
+      <div class="card-header">
+        <h2 id="comparison-heading">4. Original vs. Modernized Code (Human Review)</h2>
+        <div class="inline-actions">
+          <button id="btn-inject-bug" type="button" class="btn btn-warning btn-sm" disabled>
+            Demo: Inject Boundary Bug (&gt; to &gt;=)
+          </button>
+          <button id="btn-reset-modernized" type="button" class="btn btn-secondary btn-sm" disabled>
+            Reset Modernized Code
+          </button>
+          <button id="btn-copy-modernized" type="button" class="btn btn-secondary btn-sm" disabled>
+            Copy Modernized Code
+          </button>
+        </div>
+      </div>
+
+      <p class="helper-note">
+        Review the proposed code below. LegacyLift AI never auto-replaces or deploys files. You can edit the modernized code before re-running verification.
+      </p>
+
+      <div class="code-compare-grid">
+        <div class="code-pane">
+          <div class="pane-title">Original Code</div>
+          <pre id="original-code-view" class="code-block">// Original Java code will appear here</pre>
+        </div>
+        <div class="code-pane">
+          <div class="pane-title">Proposed Modernized Code (Editable for Review)</div>
+          <textarea
+            id="modernized-code-editor"
+            class="code-textarea code-textarea-compare"
+            rows="14"
+            spellcheck="false"
+            placeholder="Modernized Java code will appear here..."
+          ></textarea>
+        </div>
+      </div>
+
+      <div class="changes-block">
+        <h3>Summary of Proposed Changes &amp; Reasons</h3>
+        <div id="changes-content" class="empty-state">
+          Modernization change summaries will appear here.
+        </div>
+      </div>
+    </section>
+
+    <!-- Verification & Test Comparison Panel -->
+    <section class="card" aria-labelledby="verification-heading">
+      <div class="card-header">
+        <h2 id="verification-heading">5. Regression Test Generation &amp; Behavior Comparison</h2>
+        <div class="inline-actions">
+          <button id="btn-generate-tests" type="button" class="btn btn-secondary btn-sm" disabled>
+            Generate JUnit 5 Tests
+          </button>
+          <button id="btn-compare-tests" type="button" class="btn btn-primary btn-sm" disabled>
+            Run &amp; Compare Tests
+          </button>
+        </div>
+      </div>
+
+      <div id="runner-warning-box" class="alert alert-warning hidden"></div>
+
+      <div class="metrics-row" id="metrics-row">
+        <div class="metric-card">
+          <span class="metric-label">Tests Total</span>
+          <strong id="metric-total" class="metric-value">-</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Original Passed</span>
+          <strong id="metric-orig-passed" class="metric-value">-</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Modernized Passed</span>
+          <strong id="metric-mod-passed" class="metric-value">-</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Behavior Differences</span>
+          <strong id="metric-diffs" class="metric-value">-</strong>
+        </div>
+        <div class="metric-card">
+          <span class="metric-label">Runner Mode</span>
+          <strong id="metric-runner" class="metric-value metric-value-sm">-</strong>
+        </div>
+      </div>
+
+      <div class="test-source-controls">
+        <label class="checkbox-label">
+          <input id="use-sample-test-checkbox" type="checkbox" />
+          Use trusted sample JUnit test file (when a demo sample is selected)
+        </label>
+        <span id="test-compile-status" class="badge badge-neutral">Tests not generated yet</span>
+      </div>
+
+      <details class="test-code-details">
+        <summary>View Active JUnit 5 Test Class</summary>
+        <pre id="active-test-code-view" class="code-block">// Generated or sample JUnit 5 test code will appear here</pre>
+      </details>
+
+      <div id="comparison-results-content" class="empty-state">
+        Run verification to compare per-test outcomes on both the original and modernized code.
+      </div>
+
+      <div id="equivalence-disclaimer" class="disclaimer-box">
+        <strong>Verification Limitation:</strong> Passing a finite test suite does not prove program equivalence or that either version is bug-free. Report reflects only the executed test cases.
+      </div>
+
+      <div id="report-links-box" class="report-links hidden">
+        <strong>Saved Run Report:</strong>
+        <span id="report-paths-text"></span>
+        <a id="download-md-link" href="#" class="btn btn-secondary btn-sm" download>Download Markdown Report</a>
+        <a id="download-json-link" href="#" class="btn btn-secondary btn-sm" download>Download JSON Report</a>
+      </div>
+    </section>
+
+    <!-- Warnings & Risks Section -->
+    <section class="card" aria-labelledby="risks-heading">
+      <div class="card-header">
+        <h2 id="risks-heading">6. Assumptions, Warnings &amp; Prototype Limitations</h2>
+      </div>
+      <div class="grid-two">
+        <div>
+          <h3>AI Assumptions &amp; Ambiguities</h3>
+          <ul id="assumptions-list" class="risk-list">
+            <li class="empty-state">No run completed yet.</li>
+          </ul>
+        </div>
+        <div>
+          <h3>System Limitations</h3>
+          <ul class="risk-list">
+            <li>AI may misunderstand complex, stateful, or incomplete legacy code.</li>
+            <li>Modernized code may introduce subtle behavior changes not covered by generated tests.</li>
+            <li>Finite unit tests cannot prove full semantic equivalence.</li>
+            <li>Arbitrary uploaded code is blocked from local execution when Docker isolation is unavailable.</li>
+            <li>Proposed concept prototype; not an existing TCS product or confirmed requirement.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
