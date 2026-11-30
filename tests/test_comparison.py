@@ -168,3 +168,39 @@ def test_untrusted_code_blocked_without_docker():
     )
     with pytest.raises(UnsafeExecutionError):
         runner.run_tests(source_code=arbitrary_code, test_code=test_code)
+
+
+def test_package_qualified_java_source_generates_and_runs():
+    packaged_code = (
+        "package com.acme.billing;\n\n"
+        "public class PackagedCalc {\n"
+        "    public int doubleIt(int x) { return x * 2; }\n"
+        "}\n"
+    )
+    generator = TestGenerator(java_runner=JavaRunner(timeout_seconds=10, use_docker=False))
+    gen = generator.generate_and_validate(
+        original_code=packaged_code,
+        test_cases=[
+            {
+                "name": "testDoubleIt",
+                "description": "Doubles input value",
+                "java_test_method": (
+                    "@Test\n"
+                    "void testDoubleIt() {\n"
+                    "    assertEquals(14, new PackagedCalc().doubleIt(7));\n"
+                    "}"
+                ),
+            }
+        ],
+    )
+    assert gen["test_code"].startswith("package com.acme.billing;")
+    assert gen["compiles"] is True
+
+    runner = JavaRunner(timeout_seconds=10, use_docker=False)
+    run_res = runner.run_tests(
+        source_code=packaged_code,
+        test_code=gen["test_code"],
+        trusted_override=True,
+    )
+    assert run_res["compiled"] is True
+    assert run_res["passed_count"] == 1

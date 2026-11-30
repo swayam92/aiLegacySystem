@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import threading
 import time
 from typing import Any
 
@@ -85,6 +86,23 @@ class GeminiService:
     def __init__(self, api_key: str | None = None, model: str | None = None):
         self._explicit_api_key = api_key
         self.model = model or os.environ.get("GEMINI_MODEL", DEFAULT_GEMINI_MODEL)
+        self._client_lock = threading.Lock()
+        self._cached_client: genai.Client | None = None
+        self._cached_api_key: str | None = None
+
+    def _get_client(self, api_key: str) -> genai.Client:
+        with self._client_lock:
+            if self._cached_client is not None and self._cached_api_key == api_key:
+                return self._cached_client
+            http_options: dict[str, Any] = {"timeout": 20000}
+            if _httpx is not None:
+                http_options["httpx_client"] = _httpx.Client(
+                    transport=_httpx.HTTPTransport(local_address="0.0.0.0"),
+                    timeout=20.0,
+                )
+            self._cached_client = genai.Client(api_key=api_key, http_options=http_options)
+            self._cached_api_key = api_key
+            return self._cached_client
 
     def _get_api_key(self) -> str:
         key = self._explicit_api_key or os.environ.get("GEMINI_API_KEY", "").strip()
@@ -106,13 +124,7 @@ class GeminiService:
     ) -> dict[str, Any]:
         """Send Java source code to Gemini and return validated structured output plus timing."""
         api_key = self._get_api_key()
-        http_options: dict[str, Any] = {"timeout": 20000}
-        if _httpx is not None:
-            http_options["httpx_client"] = _httpx.Client(
-                transport=_httpx.HTTPTransport(local_address="0.0.0.0"),
-                timeout=20.0,
-            )
-        client = genai.Client(api_key=api_key, http_options=http_options)
+        client = self._get_client(api_key)
 
         signature_note = (
             "Preserve all public class names and public method signatures exactly."

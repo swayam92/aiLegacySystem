@@ -16,6 +16,7 @@ from backend.routes.validation import is_trusted_sample_code
 
 
 _PUBLIC_CLASS_RE = re.compile(r"\b(?:public\s+)?class\s+([A-Za-z_][A-Za-z0-9_]*)\b")
+_PACKAGE_RE = re.compile(r"^\s*package\s+([A-Za-z_][A-Za-z0-9_.]*)\s*;", re.MULTILINE)
 DEFAULT_DOCKER_IMAGE = "legacylift-java-runner:latest"
 
 
@@ -30,6 +31,21 @@ class UnsafeExecutionError(Exception):
 def extract_class_name(java_code: str, default_name: str) -> str:
     match = _PUBLIC_CLASS_RE.search(java_code or "")
     return match.group(1) if match else default_name
+
+
+def extract_package_name(java_code: str) -> str:
+    match = _PACKAGE_RE.search(java_code or "")
+    return match.group(1) if match else ""
+
+
+def qualify_class_name(package_name: str, class_name: str) -> str:
+    return f"{package_name}.{class_name}" if package_name else class_name
+
+
+def class_file_path(classes_dir: Path, package_name: str, class_name: str) -> Path:
+    if package_name:
+        return classes_dir.joinpath(*package_name.split("."), f"{class_name}.class")
+    return classes_dir / f"{class_name}.class"
 
 
 def _project_root() -> Path:
@@ -177,6 +193,27 @@ class JavaRunner:
             )
         return warning
 
+    def _build_docker_cmd(self, work_dir: Path, shell_cmd: str) -> list[str]:
+        return [
+            "docker",
+            "run",
+            "--rm",
+            "--network=none",
+            "--cpus=1.0",
+            "--memory=512m",
+            "--memory-swap=512m",
+            "--pids-limit=64",
+            "--cap-drop=ALL",
+            "--security-opt=no-new-privileges",
+            "--read-only",
+            "--tmpfs",
+            "/tmp:rw,noexec,nosuid,size=64m",
+            "-v",
+            f"{work_dir.resolve()}:/work",
+            self.docker_image,
+            shell_cmd,
+        ]
+
     def compile_only(
         self,
         source_code: str,
@@ -206,20 +243,10 @@ class JavaRunner:
             test_file.write_text(test_code, encoding="utf-8")
 
             if docker_ready:
-                cmd = [
-                    "docker",
-                    "run",
-                    "--rm",
-                    "--network=none",
-                    "--cpus=1.0",
-                    "--memory=512m",
-                    "--memory-swap=512m",
-                    "--pids-limit=64",
-                    "-v",
-                    f"{work_dir.resolve()}:/work",
-                    self.docker_image,
+                cmd = self._build_docker_cmd(
+                    work_dir,
                     f"javac -J-Xmx256m -cp /opt/junit/junit-platform-console-standalone.jar -d /work/classes /work/{src_name}.java /work/{test_name}.java",
-                ]
+                )
                 runner_mode = "docker"
             else:
                 jars = find_junit_classpath()
@@ -288,6 +315,9 @@ class JavaRunner:
 
         src_name = extract_class_name(source_code, "Target")
         test_name = extract_class_name(test_code, f"{src_name}Test")
+        src_pkg = extract_package_name(source_code)
+        test_pkg = extract_package_name(test_code) or src_pkg
+        qualified_test_name = qualify_class_name(test_pkg, test_name)
         started = time.perf_counter()
 
         with tempfile.TemporaryDirectory(prefix="legacylift_run_") as tmp_dir:
@@ -308,23 +338,10 @@ class JavaRunner:
                     f"javac -J-Xmx256m -cp /opt/junit/junit-platform-console-standalone.jar "
                     f"-d /work/classes /work/{src_name}.java /work/{test_name}.java && "
                     f"java -Xmx256m -jar /opt/junit/junit-platform-console-standalone.jar execute "
-                    f"--class-path /work/classes --select-class {test_name} "
+                    f"--class-path /work/classes --select-class {qualified_test_name} "
                     f"--reports-dir /work/junit_reports --details=tree --disable-ansi-colors"
                 )
-                cmd = [
-                    "docker",
-                    "run",
-                    "--rm",
-                    "--network=none",
-                    "--cpus=1.0",
-                    "--memory=512m",
-                    "--memory-swap=512m",
-                    "--pids-limit=64",
-                    "-v",
-                    f"{work_dir.resolve()}:/work",
-                    self.docker_image,
-                    shell_cmd,
-                ]
+                cmd = self._build_docker_cmd(work_dir, shell_cmd)
                 try:
                     proc = subprocess.run(
                         cmd,
@@ -336,8 +353,8 @@ class JavaRunner:
                     return self._timeout_result(runner_mode, warning, started)
 
                 tests = parse_junit_xml_reports(reports_dir)
-                compiled = classes_dir.joinpath(f"{src_name}.class").exists() and classes_dir.joinpath(
-                    f"{test_name}.class"
+                compiled = class_file_path(classes_dir, src_pkg, src_name).exists() and class_file_path(
+                    classes_dir, test_pkg, test_name
                 ).exists()
                 return self._build_run_result(
                     compiled=compiled,
@@ -417,7 +434,7 @@ class JavaRunner:
                     "--class-path",
                     str(classes_dir),
                     "--select-class",
-                    test_name,
+                    qualified_test_name,
                     "--reports-dir",
                     str(reports_dir),
                     "--details=tree",
@@ -433,7 +450,7 @@ class JavaRunner:
                     "org.junit.platform.console.ConsoleLauncher",
                     "execute",
                     "--select-class",
-                    test_name,
+                    qualified_test_name,
                     "--reports-dir",
                     str(reports_dir),
                     "--details=tree",

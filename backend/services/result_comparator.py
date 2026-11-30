@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import json
 import time
 from datetime import datetime, timezone
@@ -38,16 +39,21 @@ class ResultComparator:
 
         # Original runs under strict trust/Docker policy; modernized variant shares trust only if
         # original is a trusted sample (to allow the demo '>' -> '>=' comparison) or Docker is active.
-        original_run = self.java_runner.run_tests(
-            source_code=original_code,
-            test_code=test_code,
-            trusted_override=orig_trusted,
-        )
-        modernized_run = self.java_runner.run_tests(
-            source_code=modernized_code,
-            test_code=test_code,
-            trusted_override=orig_trusted,
-        )
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            orig_future = pool.submit(
+                self.java_runner.run_tests,
+                source_code=original_code,
+                test_code=test_code,
+                trusted_override=orig_trusted,
+            )
+            mod_future = pool.submit(
+                self.java_runner.run_tests,
+                source_code=modernized_code,
+                test_code=test_code,
+                trusted_override=orig_trusted,
+            )
+            original_run = orig_future.result()
+            modernized_run = mod_future.result()
 
         orig_by_name = {t["name"]: t for t in original_run.get("tests", [])}
         mod_by_name = {t["name"]: t for t in modernized_run.get("tests", [])}

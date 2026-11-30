@@ -109,6 +109,9 @@
       <div class="card-header">
         <h2 id="comparison-heading">4. Original vs. Modernized Code (Human Review)</h2>
         <div class="inline-actions">
+          <button id="btn-toggle-diff" type="button" class="btn btn-secondary btn-sm" disabled>
+            Show Line Diff
+          </button>
           <button id="btn-inject-bug" type="button" class="btn btn-warning btn-sm" disabled>
             Demo: Inject Boundary Bug (&gt; to &gt;=)
           </button>
@@ -140,6 +143,11 @@
             placeholder="Modernized Java code will appear here..."
           ></textarea>
         </div>
+      </div>
+
+      <div id="line-diff-container" class="diff-container hidden">
+        <div class="pane-title">Line-by-Line Unified Diff (Original -&gt; Modernized)</div>
+        <div id="line-diff-view" class="diff-view"></div>
       </div>
 
       <div class="changes-block">
@@ -198,8 +206,14 @@
       </div>
 
       <details class="test-code-details">
-        <summary>View Active JUnit 5 Test Class</summary>
-        <pre id="active-test-code-view" class="code-block">// Generated or sample JUnit 5 test code will appear here</pre>
+        <summary>View / Edit Active JUnit 5 Test Class</summary>
+        <textarea
+          id="active-test-code-view"
+          class="code-textarea"
+          rows="12"
+          spellcheck="false"
+          placeholder="// Generated or sample JUnit 5 test code will appear here"
+        ></textarea>
       </details>
 
       <div id="comparison-results-content" class="empty-state">
@@ -215,6 +229,13 @@
         <span id="report-paths-text"></span>
         <a id="download-md-link" href="#" class="btn btn-secondary btn-sm" download>Download Markdown Report</a>
         <a id="download-json-link" href="#" class="btn btn-secondary btn-sm" download>Download JSON Report</a>
+      </div>
+
+      <div id="report-history-box" class="report-links hidden">
+        <label for="report-history-select">Previous Reports:</label>
+        <select id="report-history-select"></select>
+        <a id="history-md-link" href="#" class="btn btn-secondary btn-sm" download>Download .md</a>
+        <a id="history-json-link" href="#" class="btn btn-secondary btn-sm" download>Download .json</a>
       </div>
     </section>
 

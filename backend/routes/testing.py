@@ -198,6 +198,27 @@ def modernize_and_verify():
         return jsonify({"ok": False, "error": f"Pipeline failed: {exc}"}), 500
 
 
+@testing_bp.get("/reports")
+def list_reports():
+    """List recent saved JSON/Markdown verification reports."""
+    reports_dir = _get_reports_dir()
+    if not reports_dir.exists():
+        return jsonify({"ok": True, "reports": []}), 200
+
+    items = []
+    for json_path in sorted(reports_dir.glob("report_*.json"), reverse=True)[:15]:
+        report_id = json_path.stem
+        md_path = reports_dir / f"{report_id}.md"
+        items.append(
+            {
+                "report_id": report_id,
+                "json_filename": json_path.name,
+                "markdown_filename": md_path.name if md_path.is_file() else None,
+            }
+        )
+    return jsonify({"ok": True, "reports": items}), 200
+
+
 @testing_bp.get("/reports/<filename>")
 def download_report(filename: str):
     """Serve a generated JSON or Markdown report from reports/."""

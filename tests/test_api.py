@@ -199,6 +199,12 @@ def test_modernize_and_verify_full_pipeline_and_report_download(client):
     assert dl.status_code == 200
     assert "LegacyLift AI Verification Report" in dl.get_data(as_text=True)
 
+    listing = client.get("/reports")
+    assert listing.status_code == 200
+    reports = listing.get_json()["reports"]
+    assert len(reports) >= 1
+    assert reports[0]["markdown_filename"] == md_file
+
 
 def test_compare_rejects_untrusted_code_when_docker_disabled(client):
     res = client.post(

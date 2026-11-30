@@ -528,6 +528,40 @@ input[type="file"] {
   font-size: 0.9rem;
 }
 
+.diff-container {
+  margin-top: 0.85rem;
+}
+
+.diff-view {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #f8fafc;
+  font-family: var(--mono);
+  font-size: 0.84rem;
+  max-height: 320px;
+  overflow: auto;
+}
+
+.diff-line {
+  padding: 0.12rem 0.65rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.diff-add {
+  background: #dcfce7;
+  color: #14532d;
+}
+
+.diff-del {
+  background: #fee2e2;
+  color: #7f1d1d;
+}
+
+.diff-ctx {
+  color: #475569;
+}
+
 @media (max-width: 900px) {
   .grid-two,
   .input-controls,

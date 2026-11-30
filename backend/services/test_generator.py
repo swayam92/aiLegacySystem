@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from backend.services.java_runner import JavaRunner
+from backend.services.java_runner import JavaRunner, extract_package_name
 
 
 _CLASS_NAME_RE = re.compile(r"\b(?:public\s+)?class\s+([A-Za-z_][A-Za-z0-9_]*)\b")
@@ -133,8 +133,11 @@ class TestGenerator:
             )
 
         body = "\n\n".join(methods)
+        pkg_name = extract_package_name(original_code)
+        pkg_header = f"package {pkg_name};\n\n" if pkg_name else ""
         import_block = "\n".join(_collect_test_imports(original_code))
         test_source = (
+            f"{pkg_header}"
             f"{import_block}\n\n"
             f"public class {test_class_name} {{\n\n"
             f"{body}\n\n"
