@@ -18,38 +18,69 @@
 
 ## Prerequisites
 
-- Python 3.11+
-- JDK (`javac` and `java` on `PATH`)
-- JUnit 5 Console Launcher (`runner/junit-platform-console-standalone-*.jar` or `~/.m2/repository` jars, or Docker)
-- Optional (recommended for production isolation): Docker
+### 1. Required for All Setups
+- **Python 3.11+** (`python` and `pip` on `PATH`)
+- **Java JDK 17+** (`javac` and `java` on `PATH` — used for compile checks and local fallback mode)
+- **Gemini API Key** (set in `.env` as `GEMINI_API_KEY`)
+
+### 2. Required for Arbitrary / Custom Code Execution (Docker Sandbox)
+Without Docker, LegacyLift AI can still analyze, modernize, and compile-check tests for any Java code, but **test execution is restricted to the 5 built-in `demo_samples/`**. To compile and execute arbitrary pasted or uploaded Java code safely inside an isolated container:
+
+- **Windows:**
+  1. Enable **Hardware Virtualization** (Intel VT-x / AMD-V) in your BIOS/UEFI settings.
+  2. Open **PowerShell as Administrator** and install **WSL 2** (`Virtual Machine Platform`):
+     ```powershell
+     wsl --install --no-distribution
+     ```
+     Restart Windows if prompted.
+  3. Install **Docker Desktop for Windows** (with WSL 2 backend), open Docker Desktop, and wait until the Docker daemon is running.
+  4. Verify in a terminal:
+     ```powershell
+     docker --version
+     docker info
+     ```
+- **macOS:** Install and launch **Docker Desktop for Mac**.
+- **Linux:** Install **Docker Engine** (`docker.io` / official Docker repo) and ensure the `docker` daemon is running.
+
+### 3. Only Needed If Running Without Docker (Local Fallback Mode)
+- **JUnit 5 Console Launcher:** Place `junit-platform-console-standalone-1.11.4.jar` in `runner/` (or set `JUNIT_CONSOLE_JAR`, or ensure Maven's `~/.m2/repository` has JUnit 5 jars). You can download it with:
+  ```bash
+  curl -fsSL "https://repo1.maven.org/maven2/org/junit/platform/junit-platform-console-standalone/1.11.4/junit-platform-console-standalone-1.11.4.jar" -o runner/junit-platform-console-standalone-1.11.4.jar
+  ```
 
 ## Setup
 
-1. Navigate to the project folder:
+1. Clone and enter the repository:
    ```bash
-   cd legacylift-ai
+   git clone https://github.com/swayam92/aiLegacySystem.git
+   cd aiLegacySystem
    ```
 2. Install Python dependencies:
    ```bash
    pip install -r requirements.txt
    ```
-3. Copy `.env.example` to `.env` and set your Gemini API key:
-   ```bash
-   cp .env.example .env
+3. Copy `.env.example` to `.env` and configure it:
+   - **macOS / Linux:** `cp .env.example .env`
+   - **Windows PowerShell:** `copy .env.example .env`
+
+   Edit `.env`:
+   ```env
+   GEMINI_API_KEY=your_actual_gemini_api_key
+   GEMINI_MODEL=gemini-3.5-flash-lite
+   MAX_CODE_CHARS=20000
+   JAVA_TIMEOUT_SECONDS=10
+   USE_DOCKER_RUNNER=true
    ```
-   Edit `.env` and set `GEMINI_API_KEY=...`.
-4. (Optional) Download the JUnit 5 console standalone jar into `runner/` if not already present (for local fallback mode):
-   - Place `junit-platform-console-standalone-1.11.4.jar` in `runner/` (or set `JUNIT_CONSOLE_JAR`).
-5. (Optional, recommended for untrusted code) Build the Docker runner image:
+   *(Set `USE_DOCKER_RUNNER=false` if you are running without Docker for demo samples only.)*
+4. Build the isolated Docker Java runner image (skip only if `USE_DOCKER_RUNNER=false`):
    ```bash
    docker build -t legacylift-java-runner:latest -f runner/Dockerfile runner/
    ```
-   Set `USE_DOCKER_RUNNER=true` in `.env`.
-6. Start the Flask server:
+5. Start the Flask server:
    ```bash
    python backend/app.py
    ```
-7. Open [http://127.0.0.1:5000](http://127.0.0.1:5000) in your browser.
+6. Open [http://127.0.0.1:5000](http://127.0.0.1:5000) in your browser.
 
 ## Demo Flow
 
@@ -61,7 +92,7 @@
 
 ## Running Automated Tests
 
-From `legacylift-ai/`:
+From the repository root:
 
 ```bash
 pytest
